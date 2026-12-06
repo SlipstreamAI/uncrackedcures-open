@@ -105,6 +105,50 @@ class GraveyardContextTest(unittest.TestCase):
         self.assertNotEqual(commits[0], commits[1])
         self.assertIn("Unknown name", model.call_args.args[3])
 
+    def test_track_a_refuses_text_only_sequence_hallucination_by_default(self):
+        target = {"id": "target", "slug": "egfr-ecd", "track": "binder_design"}
+
+        def response(url, **kwargs):
+            if url.endswith("/contributors/me"):
+                return {"contributor": {"id": "person", "github_handle": "tester"}}
+            if "/targets?q=" in url:
+                return {"targets": [target]}
+            return {}
+
+        with patch.object(agent, "http_json", side_effect=response):
+            with self.assertRaisesRegex(RuntimeError, "Text-only LLMs cannot fold"):
+                agent.run_cycle(
+                    "http://localhost", "key", "http://model", "test", None,
+                    "egfr-ecd", False, None, Path("unused"), True,
+                )
+
+    def test_broker_defaults_to_cell_perturbation_track(self):
+        seen_urls = []
+        target = {"id": "target", "slug": "cart-thyroid-sensitization", "track": "cell_perturbation"}
+
+        def response(url, **kwargs):
+            seen_urls.append(url)
+            if url.endswith("/contributors/me"):
+                return {"contributor": {"id": "person", "github_handle": "tester"}}
+            if "/targets/next" in url:
+                return {"target": target}
+            return {"graveyard": []}
+
+        with (
+            patch.object(agent, "http_json", side_effect=response),
+            patch.object(agent, "http_text", return_value="brief"),
+            patch.object(
+                agent,
+                "query_local_llm",
+                return_value='{"perturbations":[{"identifier":"Entinostat"}]}',
+            ),
+        ):
+            agent.run_cycle(
+                "http://localhost", "key", "http://model", "test", None,
+                None, False, None, Path("unused"), True,
+            )
+        self.assertTrue(any("track=cell_perturbation" in u for u in seen_urls))
+
 
 if __name__ == "__main__":
     unittest.main()

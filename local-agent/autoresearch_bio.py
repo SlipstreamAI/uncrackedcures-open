@@ -23,6 +23,7 @@ import math
 import os
 import re
 import secrets
+import shutil
 import sys
 import time
 import urllib.error
@@ -229,6 +230,9 @@ def run_cycle(
     recipe_id: str | None,
     results_path: Path,
     dry_run: bool,
+    *,
+    track: str | None = "cell_perturbation",
+    allow_unfolded_sequence_draft: bool = False,
 ) -> None:
     auth_headers = {"Authorization": f"Bearer {api_key}"}
 
@@ -250,11 +254,39 @@ def run_cycle(
         if not target:
             raise RuntimeError(f"Target not found: {target_slug}")
     else:
-        qs = "?wetlab_sprint=true" if wetlab_sprint else ""
+        params: dict[str, str] = {}
+        if track:
+            params["track"] = track
+        if wetlab_sprint:
+            params["wetlab_sprint"] = "true"
+        qs = f"?{urllib.parse.urlencode(params)}" if params else ""
         broker = http_json(f"{api_base}/api/v1/targets/next{qs}")
         target = broker.get("target")
+        if not target and wetlab_sprint and track:
+            # Fall back to any open target on the requested track if no active sprint matches
+            broker = http_json(
+                f"{api_base}/api/v1/targets/next?{urllib.parse.urlencode({'track': track})}"
+            )
+            target = broker.get("target")
         if not target:
             raise RuntimeError("Swarm broker returned no open targets")
+
+    if (
+        str(target.get("track")) != "cell_perturbation"
+        and not allow_unfolded_sequence_draft
+    ):
+        has_boltzgen = bool(shutil.which("boltzgen"))
+        hint = (
+            f"Run `python local-agent/boltzgen_designer.py --target {target['slug']}` "
+            "to generate real 3D structure-conditioned binders with BoltzGen."
+            if has_boltzgen
+            else "Install `boltzgen` on a CUDA GPU and run `local-agent/boltzgen_designer.py`, "
+            "or run `autoresearch_bio.py --track cell_perturbation` for Track B drug-repurposing hypotheses."
+        )
+        raise RuntimeError(
+            f"Target {target['slug']!r} is Track A ({target['track']}). Text-only LLMs cannot fold "
+            f"3D protein interfaces in token space. {hint}"
+        )
 
     slug = str(target["slug"])
     target_id = str(target["id"])
@@ -370,11 +402,22 @@ def main() -> int:
     parser.add_argument("--model", default=os.environ.get("LOCAL_LLM_MODEL", "qwen2.5:14b"))
     parser.add_argument("--llm-api-key", default=os.environ.get("LOCAL_LLM_API_KEY"))
     parser.add_argument("--target", default=None, help="Optional target slug (default: Swarm Broker)")
+    parser.add_argument(
+        "--track",
+        choices=["cell_perturbation", "binder_design", "enzyme_redesign"],
+        default="cell_perturbation",
+        help="Target track for Swarm Broker selection (default: cell_perturbation)",
+    )
     parser.add_argument("--wetlab-sprint", action="store_true", help="Prioritize active wet-lab targets")
     parser.add_argument("--recipe-id", default=os.environ.get("UNCRACKED_RECIPE_ID"))
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--results", default="results.tsv")
     parser.add_argument("--dry-run", action="store_true", help="Generate locally without submitting")
+    parser.add_argument(
+        "--allow-unfolded-sequence-draft",
+        action="store_true",
+        help="Allow text-only Track A sequence drafting for offline testing (not recommended for science)",
+    )
     args = parser.parse_args()
 
     api_key = os.environ.get("UNCRACKED_API_KEY")
@@ -399,6 +442,8 @@ def main() -> int:
             recipe_id=args.recipe_id,
             results_path=results_path,
             dry_run=args.dry_run,
+            track=args.track,
+            allow_unfolded_sequence_draft=args.allow_unfolded_sequence_draft,
         )
     return 0
 

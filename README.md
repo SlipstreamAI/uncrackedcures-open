@@ -20,14 +20,21 @@ CellGemma scoring is currently uncalibrated and depends on appropriate cell-stat
 
 ## Quick Verification (CPU-Safe)
 
+Standard Python 3.11+ (zero extra tooling required):
+
+```bash
+cd verifier && python3 -m unittest discover -s tests -v && cd ..
+python3 -m unittest discover -s local-agent -p 'test_*.py' -v
+```
+
+Full static typecheck & lint with [Astral `uv`](https://docs.astral.sh/uv/):
+
 ```bash
 cd verifier
 uv sync --frozen
 uv run ty check
 uv run ruff check .
 uv run python -m unittest discover -s tests -v
-cd ..
-python -m unittest discover -s local-agent -p 'test_*.py' -v
 ```
 
 ## Contributing

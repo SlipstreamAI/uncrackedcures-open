@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "UncrackedCures Tier 1 GPU Physics Verifier (Boltz-2 MIT + Dunbrack ipSAE + google/cellgemma-e4b)"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "AGPL-3.0-only" }
+license = { text = "Apache-2.0" }
 dependencies = [
     "pydantic>=2.10.0",
 ]
