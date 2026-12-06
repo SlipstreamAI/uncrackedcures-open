@@ -400,7 +400,7 @@ def submit_novel_candidate(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="UncrackedCures BoltzGen 3D Binder Designer")
-    parser.add_argument("--base-url", default="https://uncrackedcures.vercel.app")
+    parser.add_argument("--base-url", default="https://uncrackedcures.org")
     parser.add_argument("--target", default="egfr-ecd", help="Target slug")
     parser.add_argument("--num-designs", type=int, default=4)
     parser.add_argument("--budget", type=int, default=2)

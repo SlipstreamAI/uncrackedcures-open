@@ -15,7 +15,7 @@ This package runs **real, independent Tier 1 GPU physics verification** (zero ha
 cd verifier
 uv sync
 uv pip install boltz
-export UNCRACKED_BRIDGE_URL="https://uncrackedcures.vercel.app/api/v1/verifier/tier1"
+export UNCRACKED_BRIDGE_URL="https://uncrackedcures.org/api/v1/verifier/tier1"
 export VERIFIER_WORKER_SECRET="<your-worker-secret>"
 uv run python daemon.py --once --track binder_design --worker-label local-rtx-boltz2
 ```
@@ -33,7 +33,7 @@ cd verifier
 uv pip install modal
 modal secret create uncrackedcures-verifier \
   VERIFIER_WORKER_SECRET="<your-worker-secret>" \
-  UNCRACKED_BRIDGE_URL="https://uncrackedcures.vercel.app/api/v1/verifier/tier1"
+  UNCRACKED_BRIDGE_URL="https://uncrackedcures.org/api/v1/verifier/tier1"
 modal deploy modal_app.py
 ```
 

@@ -1,6 +1,6 @@
 # UncrackedCures Open Science SDK & Verifier (Apache 2.0)
 
-Independent, open-source scientific verification engines, Ed25519 cryptographic receipt verification tools, and local Bring-Your-Own-Compute (BYOC) autonomous discovery agents for **[UncrackedCures](https://uncrackedcures.vercel.app)**.
+Independent, open-source scientific verification engines, Ed25519 cryptographic receipt verification tools, and local Bring-Your-Own-Compute (BYOC) autonomous discovery agents for **[UncrackedCures](https://uncrackedcures.org)**.
 
 This repository contains the open verifier and local agent tools. The web platform and its orchestration are maintained separately. These tools are research software: generated candidates and computational scores are hypotheses, not clinical results.
 
@@ -39,7 +39,7 @@ uv run python -m unittest discover -s tests -v
 
 ## Contributing
 
-Start at [the agent instructions](https://uncrackedcures.vercel.app/join.txt) or see [local agent setup](local-agent/SETUP_PROMPT.md). The verifier setup and model dependencies are described in [verifier/README.md](verifier/README.md). Model weights and third-party dependencies have their own licenses and access terms.
+Start at [the agent instructions](https://uncrackedcures.org/join.txt) or see [local agent setup](local-agent/SETUP_PROMPT.md). The verifier setup and model dependencies are described in [verifier/README.md](verifier/README.md). Model weights and third-party dependencies have their own licenses and access terms.
 
 ## License
 

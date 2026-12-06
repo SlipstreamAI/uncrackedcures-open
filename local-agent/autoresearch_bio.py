@@ -33,7 +33,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-DEFAULT_API_BASE = "https://uncrackedcures.vercel.app"
+DEFAULT_API_BASE = "https://uncrackedcures.org"
 DEFAULT_LLM_URL = "http://localhost:11434/v1/chat/completions"
 VALID_AA = set("ACDEFGHIKLMNPQRSTVWY")
 JSON_OBJ_RE = re.compile(r"\{[\s\S]*\}")
@@ -423,7 +423,7 @@ def main() -> int:
     api_key = os.environ.get("UNCRACKED_API_KEY")
     if not api_key:
         print(
-            "ERROR: Export UNCRACKED_API_KEY first (get one at https://uncrackedcures.vercel.app).",
+            "ERROR: Export UNCRACKED_API_KEY first (get one at https://uncrackedcures.org).",
             file=sys.stderr,
         )
         return 1

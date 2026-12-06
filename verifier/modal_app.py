@@ -3,7 +3,7 @@
 Deploy to Modal in 1 command:
     modal secret create uncrackedcures-verifier \
         VERIFIER_WORKER_SECRET=<your-secret> \
-        UNCRACKED_BRIDGE_URL=https://uncrackedcures.vercel.app/api/v1/verifier/tier1
+        UNCRACKED_BRIDGE_URL=https://uncrackedcures.org/api/v1/verifier/tier1
     modal deploy verifier/modal_app.py
 
 Runs every 5 minutes on an L40S / A10G GPU only when `tier0_screened` candidates
@@ -33,7 +33,7 @@ def _run_boltz2_batch_impl(weights_volume: Any, batch_size: int = 4) -> dict[str
 
     bridge_url = os.environ.get(
         "UNCRACKED_BRIDGE_URL",
-        "https://uncrackedcures.vercel.app/api/v1/verifier/tier1",
+        "https://uncrackedcures.org/api/v1/verifier/tier1",
     )
     secret = os.environ["VERIFIER_WORKER_SECRET"]
     total = 0
@@ -58,7 +58,7 @@ def _run_cellgemma_batch_impl(weights_volume: Any, batch_size: int = 4) -> dict[
 
     bridge_url = os.environ.get(
         "UNCRACKED_BRIDGE_URL",
-        "https://uncrackedcures.vercel.app/api/v1/verifier/tier1",
+        "https://uncrackedcures.org/api/v1/verifier/tier1",
     )
     secret = os.environ["VERIFIER_WORKER_SECRET"]
     total = process_batch(

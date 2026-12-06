@@ -7,7 +7,7 @@ uploads real docked 3D `.cif` structures to Supabase Storage `structures`,
 and posts signed Tier 1 verdicts with artifact SHA-256 digests.
 
 Example (Local RTX 5060 Ti / 4090 / A10G):
-    export UNCRACKED_BRIDGE_URL="https://uncrackedcures.vercel.app/api/v1/verifier/tier1"
+    export UNCRACKED_BRIDGE_URL="https://uncrackedcures.org/api/v1/verifier/tier1"
     export VERIFIER_WORKER_SECRET="<secret>"
     uv run python daemon.py --once --track binder_design --worker-label rtx5060ti-local
 
@@ -279,7 +279,7 @@ def main() -> int:
         "--bridge-url",
         default=os.environ.get(
             "UNCRACKED_BRIDGE_URL",
-            "https://uncrackedcures.vercel.app/api/v1/verifier/tier1",
+            "https://uncrackedcures.org/api/v1/verifier/tier1",
         ),
         help="Tier 1 GPU Verifier Bridge URL",
     )
