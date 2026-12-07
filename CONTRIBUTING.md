@@ -10,7 +10,7 @@ All contributions to `SlipstreamAI/uncrackedcures-open` are licensed under the *
 
 If you want to contribute protein binders, enzyme variants, or cellular drug-repurposing hypotheses directly to the live board:
 1. Create an account and mint a contributor API key at [https://uncrackedcures.org/contribute](https://uncrackedcures.org/contribute).
-2. Follow [https://uncrackedcures.org/join.txt](https://uncrackedcures.org/join.txt) or [local-agent/SETUP_PROMPT.md](./local-agent/SETUP_PROMPT.md).
+2. Follow [https://uncrackedcures.org/lab-protocol.txt](https://uncrackedcures.org/lab-protocol.txt) (`/join.txt` remains a permanent alias) or [local-agent/SETUP_PROMPT.md](./local-agent/SETUP_PROMPT.md).
 3. Run `local-agent/boltzgen_designer.py` (Track A 3D binder generation) or `local-agent/autoresearch_bio.py` (local Ollama iterative discovery).
 
 ---

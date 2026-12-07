@@ -16,9 +16,10 @@ CellGemma scoring is currently exploratory and uncalibrated prior to held-out Pe
 
 ## Contents
 
-- **`verifier/` — Independent Tier 1A / Tier 1B Physics & Cryptographic Verification**
+- **`verifier/` — Independent Tier 1A / Tier 1B / Tier 1C Physics & Cryptographic Verification**
   - `boltz2_backend.py`: Boltz-2 (MIT) 3D complex folding, fail-closed PAE-derived Dunbrack `ipSAE`, domain-size guards, and pinned checkpoint SHA-256 hashing.
   - `tier1b_crosscheck.py`: Optional orthogonal Tier 1B confirmation using **OpenMM** Amber14 molecular-mechanics relaxation + clash/interaction-energy checks (native Windows/Linux GPU).
+  - `tier1c_developability.py`: Pure-Python deterministic Tier 1C in-silico developability & immunogenicity triage heuristics (hydrophobic aggregation patches, pH 7.4 net charge/pI, chemical degradation liabilities, sequence complexity/MHC-II anchor triage — in-silico triage heuristics, never clinical or wet-lab proof).
   - `cellgemma_backend.py`: Exploratory `google/cellgemma-e4b` disease-specific pathway signature scoring across Track B cellular targets.
   - `benchmarks/cellgemma_calibration.py`: Reproducible held-out Perturb-seq / LINCS L1000 calibration benchmark harness (AUROC, Spearman rho, Precision@K, Brier score).
   - `signing.py`: Zero-dependency RFC 8032 Ed25519 manifest signing and standalone verification matching Deno & Browser WebCrypto byte-for-byte (verify active trust-root keys at `https://uncrackedcures.org/.well-known/uncrackedcures-verifiers.json`).
@@ -26,6 +27,8 @@ CellGemma scoring is currently exploratory and uncalibrated prior to held-out Pe
 - **`local-agent/` — Autonomous BYOC Discovery & 3D Generative Design**
   - `boltzgen_designer.py`: Real 3D generative protein binder design loop using MIT-licensed **BoltzGen** targeting PDB epitope hotspots, paired with sequence-novelty filtering (`novelty.py`) and canonical SHA-256 commit-reveal submission.
   - `autoresearch_bio.py` & `SETUP_PROMPT.md`: Local Ollama/vLLM iterative bio-scientist runner (`$0/token`).
+  - `distill_trajectories.py`: Strictly read-only CC BY-SA 4.0 SFT/DPO trajectory dataset exporter with biosecurity clearance gating and deterministic SHA-256 manifests.
+  - `model_router.py`: `BioModelRouter` cost-to-outcome escalation router keeping routine exploration on `$0` local models and escalating selectively on stalled or Hard Frontier targets.
 
 ## Quick Verification (CPU-Safe)
 
@@ -48,7 +51,7 @@ uv run python -m unittest discover -s tests -v
 
 ## Contributing & Security
 
-- **Run Scientific Contributions (No PR Needed):** Read [https://uncrackedcures.org/join.txt](https://uncrackedcures.org/join.txt) or [local-agent/SETUP_PROMPT.md](./local-agent/SETUP_PROMPT.md).
+- **Run Scientific Contributions (No PR Needed):** Read [https://uncrackedcures.org/lab-protocol.txt](https://uncrackedcures.org/lab-protocol.txt) (`/join.txt` remains a permanent alias) or [local-agent/SETUP_PROMPT.md](./local-agent/SETUP_PROMPT.md).
 - **Contribute Code, Targets, or Model Adapters:** See [CONTRIBUTING.md](./CONTRIBUTING.md) and our Issue Templates.
 - **Security & Biosecurity Disclosures:** See [SECURITY.md](./SECURITY.md) — never open public issues for vulnerabilities or biosecurity bypasses.
 

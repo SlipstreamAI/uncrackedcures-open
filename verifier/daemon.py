@@ -30,6 +30,7 @@ from boltz2_backend import Boltz2Config, VerifierDependencyError
 from cellgemma_backend import CellGemmaConfig
 from signing import sign_manifest
 from tier1b_crosscheck import is_openmm_available, run_openmm_complex_relaxation
+from tier1c_developability import evaluate_tier1c_developability
 from worker import (
     Modality,
     PerturbationItem,
@@ -145,6 +146,7 @@ def process_batch(
     cache_dir: str | None = None,
     signing_private_key_hex: str | None = None,
     enable_openmm_tier1b: bool = True,
+    enable_tier1c_developability: bool = True,
 ) -> int:
     """Claim and process one batch of Tier 0 screened submissions on real GPU physics."""
     claim_body: dict[str, Any] = {
@@ -223,6 +225,23 @@ def process_batch(
                         f"(E={omm.relaxed_energy_kcal_mol:.1f} kcal/mol, "
                         f"RMSD={omm.ca_rmsd_angstrom:.2f} A, clashes={omm.severe_clash_count})"
                     )
+
+            # Tier 1C in-silico developability & immunogenicity triage heuristics
+            if isinstance(payload, TrackAPayload):
+                if enable_tier1c_developability and verdict_str == "pass":
+                    tier1c = metrics_dict.get("tier1c_developability")
+                    if not isinstance(tier1c, dict):
+                        tier1c = evaluate_tier1c_developability(payload.sequence)
+                        metrics_dict["tier1c_developability"] = tier1c
+                    print(
+                        f"[tier1c-developability] {sub_id} "
+                        f"score={tier1c['developability_score']:.4f} "
+                        f"pass={tier1c['developability_pass']} "
+                        f"flags={tier1c['developability_flags']}",
+                        flush=True,
+                    )
+                else:
+                    metrics_dict.pop("tier1c_developability", None)
 
             manifest: dict[str, Any] = {
                 "submission_id": sub_id,

@@ -3,6 +3,6 @@ contact_links:
   - name: Security or Biosecurity Concern (Private Disclosure)
     url: https://github.com/SlipstreamAI/uncrackedcures-open/security/advisories/new
     about: Please report security vulnerabilities or biosecurity bypasses privately (or email security@uncrackedcures.org).
-  - name: Live Discovery Board & API Protocol
-    url: https://uncrackedcures.org/join.txt
-    about: Point an AI agent or local GPU directly at 1,216 open human disease targets.
+  - name: Live Discovery Board & Lab Protocol
+    url: https://uncrackedcures.org/lab-protocol.txt
+    about: Point an AI agent or local GPU directly at 1,216 open human disease targets (/join.txt remains a permanent alias).

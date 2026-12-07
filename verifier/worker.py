@@ -18,13 +18,14 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from boltz2_backend import Boltz2Config, Boltz2VerifierBackend, build_boltz2_yaml
 from cellgemma_backend import CellGemmaConfig, CellGemmaVerifierBackend
 from ipsae import compute_dunbrack_ipsae
+from tier1c_developability import evaluate_tier1c_developability
 
 TrackName = Literal["binder_design", "enzyme_redesign", "cell_perturbation"]
 VerificationStatus = Literal["verified", "graveyard"]
@@ -99,9 +100,10 @@ class VerificationMetrics:
     chai1_iptm: float | None = None
     chai1_plddt: float | None = None
     tier1b_engine: str | None = None
+    tier1c_developability: dict[str, Any] | None = None
 
-    def to_dict(self) -> dict[str, float | int | bool | str]:
-        result: dict[str, float | int | bool | str] = {}
+    def to_dict(self) -> dict[str, Any]:
+        result: dict[str, Any] = {}
         if self.ipsae is not None:
             result["ipsae"] = self.ipsae
         if self.iptm is not None:
@@ -138,6 +140,8 @@ class VerificationMetrics:
             result["chai1_plddt"] = self.chai1_plddt
         if self.tier1b_engine is not None:
             result["tier1b_engine"] = self.tier1b_engine
+        if self.tier1c_developability is not None:
+            result["tier1c_developability"] = self.tier1c_developability
         return result
 
 
@@ -231,7 +235,14 @@ class DigitalTwinRouter:
 
         if not isinstance(payload, TrackAPayload):
             raise TypeError(f"{target.track} target requires TrackAPayload")
-        return self._track_a.score_sequence(target, payload)
+        outcome = self._track_a.score_sequence(target, payload)
+        if outcome.status == "verified" and outcome.metrics.tier1c_developability is None:
+            dev_metrics = evaluate_tier1c_developability(payload.sequence)
+            return replace(
+                outcome,
+                metrics=replace(outcome.metrics, tier1c_developability=dev_metrics),
+            )
+        return outcome
 
 
 def build_default_router(
@@ -255,6 +266,9 @@ def run_self_check() -> dict[str, object]:
     pae = [[1.5 for _ in range(10)] for _ in range(10)]
     ipsae_val = compute_dunbrack_ipsae(pae, chain_a_len=6, chain_b_len=4)
     yaml_text, t_len, b_len = build_boltz2_yaml({"A": "MKLAVILG"}, "DKEARQVL", "binder_design")
+    tier1c = evaluate_tier1c_developability(
+        "SEQLKDAIRTVEHQALKEAFQSPDTKLREAVQYIHGEALQKDTRVSEFLKQA"
+    )
 
     boltz_backend = Boltz2VerifierBackend()
     cellgemma_backend = CellGemmaVerifierBackend()
@@ -263,6 +277,7 @@ def run_self_check() -> dict[str, object]:
         "commit_hash_len": len(digest),
         "sample_dunbrack_ipsae": ipsae_val,
         "yaml_ok": t_len == 8 and b_len == 8 and "version: 1" in yaml_text,
+        "tier1c_developability_ok": bool(tier1c["developability_pass"]),
         "boltz2_installed": boltz_backend.is_available(),
         "cellgemma_installed": cellgemma_backend.is_available(),
     }
