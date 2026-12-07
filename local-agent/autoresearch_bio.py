@@ -298,6 +298,7 @@ def run_cycle(
     graveyard_entries = graveyard_resp.get("graveyard", [])
 
     # 4. Ask local LLM to hypothesize a candidate
+    cycle_started = time.monotonic()
     sys_prompt, usr_prompt = build_local_prompt(target, program_md, graveyard_entries)
     raw_llm = query_local_llm(llm_url, model, sys_prompt, usr_prompt, llm_api_key=llm_api_key)
     payload, rationale = parse_and_validate_candidate(raw_llm, target)
@@ -336,6 +337,12 @@ def run_cycle(
             "payload": payload,
             "salt": salt,
             "design_method": f"local-autoresearch/{model}",
+            "run_metadata": {
+                "llm_model": model[:120],
+                "local_candidates_tried": attempt + 1,
+                "wall_clock_seconds": round(max(0.0, time.monotonic() - cycle_started), 2),
+                "iteration_index": attempt,
+            },
         }
         if recipe_id:
             reveal_body["recipe_id"] = recipe_id

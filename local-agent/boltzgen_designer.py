@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 from decimal import Decimal
 from pathlib import Path
@@ -403,6 +404,9 @@ def submit_novel_candidate(
     target_id: str,
     sequence: str,
     design_method: str,
+    *,
+    recipe_id: str | None = None,
+    run_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run canonical SHA-256 commit-reveal + Tier 0 sweep for a novel designed binder."""
     me = _http_json(f"{base_url.rstrip('/')}/api/v1/contributors/me", token=api_key)
@@ -424,15 +428,21 @@ def submit_novel_candidate(
     if not commit_id:
         raise RuntimeError(f"Commit failed: {commit_res}")
 
+    reveal_body: dict[str, Any] = {
+        "commit_id": commit_id,
+        "payload": payload,
+        "salt": salt,
+        "design_method": design_method,
+    }
+    if recipe_id:
+        reveal_body["recipe_id"] = recipe_id
+    if run_metadata:
+        reveal_body["run_metadata"] = run_metadata
+
     reveal_res = _http_json(
         f"{base_url.rstrip('/')}/api/v1/submissions/reveal",
         token=api_key,
-        body={
-            "commit_id": commit_id,
-            "payload": payload,
-            "salt": salt,
-            "design_method": design_method,
-        },
+        body=reveal_body,
     )
     # Trigger immediate Tier 0 deterministic biophysics sweep
     _http_json(
@@ -455,8 +465,10 @@ def main() -> int:
         "--out-dir", default=None, help="Optional directory to persist BoltzGen outputs"
     )
     parser.add_argument("--max-identity", type=float, default=0.70)
+    parser.add_argument("--recipe-id", default=os.environ.get("UNCRACKED_RECIPE_ID"))
     parser.add_argument("--submit", action="store_true", help="Commit-reveal top novel binder")
     args = parser.parse_args()
+    started_at = time.monotonic()
 
     target = fetch_target_spec(args.base_url, args.target)
     pdb_id = str(target.get("pdb_id") or "")
@@ -549,6 +561,12 @@ def main() -> int:
             str(target["id"]),
             str(best["sequence"]),
             design_method="BoltzGen 0.3.2 All-Atom Diffusion (Local GPU)",
+            recipe_id=args.recipe_id,
+            run_metadata={
+                "generator_model": "BoltzGen-0.3.2",
+                "local_candidates_tried": max(1, len(designed)),
+                "wall_clock_seconds": round(max(0.0, time.monotonic() - started_at), 2),
+            },
         )
         print("[boltzgen] Submitted novel candidate:", json.dumps(res, indent=2))
     return 0
