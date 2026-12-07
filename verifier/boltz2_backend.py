@@ -52,6 +52,7 @@ class Boltz2Config:
     accelerator: str = "gpu"
     cache_dir: str | None = None
     timeout_seconds: int = 900
+    max_target_residues: int = 1200
     verifier_version: str = "boltz2-mit-tier1-v1"
 
 
@@ -59,6 +60,7 @@ def build_boltz2_yaml(
     target_chain_seqs: dict[str, str],
     candidate_sequence: str,
     track: str,
+    cached_msa_paths: dict[str, Path] | None = None,
 ) -> tuple[str, int, int]:
     """Build a Boltz-2 v2 YAML input specification.
 
@@ -84,11 +86,19 @@ def build_boltz2_yaml(
         chain_letter = chr(ord("A") + idx)
         used_ids.add(chain_letter)
         total_target_len += len(seq)
+        seq_hash = hashlib.sha256(seq.encode("utf-8")).hexdigest()[:24]
+        cached_a3m = cached_msa_paths.get(seq_hash) if cached_msa_paths is not None else None
+        msa_entry = (
+            [f"      msa: {cached_a3m.as_posix()}"]
+            if cached_a3m is not None and cached_a3m.is_file()
+            else []
+        )
         lines.extend(
             [
                 "  - protein:",
                 f"      id: {chain_letter}",
                 f"      sequence: {seq}",
+                *msa_entry,
             ]
         )
 
@@ -234,11 +244,31 @@ class Boltz2VerifierBackend:
                 trim_range=target.trim_range,
             )
 
+        msa_cache_root = (
+            Path(self.config.cache_dir) / "target_msas"
+            if self.config.cache_dir is not None and self.config.cache_dir != ""
+            else Path.home() / ".boltz" / "target_msas"
+        )
+        cached_msa_map: dict[str, Path] = {}
+        for seq in target_seqs.values():
+            seq_hash = hashlib.sha256(seq.encode("utf-8")).hexdigest()[:24]
+            candidate_a3m = msa_cache_root / f"{seq_hash}.a3m"
+            if candidate_a3m.is_file():
+                cached_msa_map[seq_hash] = candidate_a3m
+
         yaml_text, target_len, binder_len = build_boltz2_yaml(
             target_chain_seqs=target_seqs,
             candidate_sequence=payload.sequence,
             track=target.track,
+            cached_msa_paths=cached_msa_map,
         )
+
+        if target.track != "enzyme_redesign" and target_len > self.config.max_target_residues:
+            raise ValueError(
+                f"Target {target.slug!r} untrimmed receptor length ({target_len} aa) exceeds "
+                f"safe GPU memory ceiling ({self.config.max_target_residues} aa). "
+                "Add reference_metadata.trim_range around the binding domain."
+            )
 
         with tempfile.TemporaryDirectory(prefix=f"uc_boltz2_{target.slug}_") as tmp_str:
             tmp_dir = Path(tmp_str)
@@ -296,6 +326,17 @@ class Boltz2VerifierBackend:
             )
             cif_content = cif_path.read_text(encoding="utf-8", errors="replace")
             artifact_sha256 = hashlib.sha256(cif_content.encode("utf-8")).hexdigest()
+
+            # Persist generated target .a3m MSAs to reusable cache to skip ColabFold HTTP calls
+            if target_seqs:
+                generated_a3ms = sorted(out_dir.rglob("*.a3m"))
+                if len(generated_a3ms) == 1 and len(target_seqs) == 1:
+                    only_seq = next(iter(target_seqs.values()))
+                    seq_hash = hashlib.sha256(only_seq.encode("utf-8")).hexdigest()[:24]
+                    dest_a3m = msa_cache_root / f"{seq_hash}.a3m"
+                    if not dest_a3m.is_file():
+                        msa_cache_root.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(generated_a3ms[0], dest_a3m)
 
         gravy = compute_gravy(payload.sequence)
         solubility = compute_solubility_index(payload.sequence)

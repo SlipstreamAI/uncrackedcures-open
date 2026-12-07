@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Literal, Protocol
 
 from boltz2_backend import Boltz2Config, Boltz2VerifierBackend, build_boltz2_yaml
@@ -175,7 +177,28 @@ class TrackBVerifierBackend(Protocol):
 
 def canonical_stringify(payload: object) -> str:
     """Serialize JSON canonically to match TypeScript `canonicalStringify` byte-for-byte."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    if isinstance(payload, float):
+        if not math.isfinite(payload):
+            raise ValueError("Non-finite JSON number")
+        if payload == 0:
+            return "0"
+        magnitude = abs(payload)
+        if 1e-6 <= magnitude < 1e21:
+            value = format(Decimal(repr(payload)), "f")
+            return value.rstrip("0").rstrip(".") if "." in value else value
+        mantissa, exponent = repr(payload).lower().split("e")
+        mantissa = mantissa.removesuffix(".0")
+        power = int(exponent)
+        return f"{mantissa}e{'+' if power >= 0 else ''}{power}"
+    if isinstance(payload, list):
+        return "[" + ",".join(canonical_stringify(item) for item in payload) + "]"
+    if isinstance(payload, dict):
+        keys = sorted(payload, key=lambda key: str(key).encode("utf-16be"))
+        return "{" + ",".join(
+            json.dumps(key, ensure_ascii=False) + ":" + canonical_stringify(payload[key])
+            for key in keys
+        ) + "}"
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
 def compute_commit_hash(payload: object, salt: str, contributor_id: str) -> str:

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -280,8 +282,51 @@ def _select_design_cifs(out_dir: Path, spec_stem: str) -> list[Path]:
     ]
 
 
+TOXIN_SCREEN_PATTERNS = (
+    re.compile(r"EA[ALIV]R[FIY][A-Z]{0,35}W[A-Z]{2}S"),
+    re.compile(r"HE[LIVMNTF]H[A-Z]{2}H.{12,85}E[A-Z]{2}[YF]|HE[FG]H[A-Z]{2}H[A-Z]{2}G[A-Z]{2}H"),
+    re.compile(r"RKKRSTS[A-Z]{2}PTVP|FFDIGGSVSAGF"),
+    re.compile(r"HG[TS][A-Z]{10,45}[FY][IVL]STS.{15,65}E[A-Z]E|RADSRPPDEIK"),
+    re.compile(r"YGG[IVL]T[A-Z]{2}N|K[KT]NVTVQELD"),
+    re.compile(r"C[A-Z]{2,6}C[A-Z]{3,12}C[A-Z]{1,8}C[A-Z]{2,14}CC|CC[A-Z]{2,6}C[A-Z]{2,8}C[A-Z]{2,8}C"),
+    re.compile(r"GIGAVLKVLTTGLPALISWI|[ECSA]CTGLAWEWWR|TGLAWEWWR"),
+    re.compile(r"[RK]ERRRKKRGLFGAIAGFIE|RRRKKRGLFGAIAGFIE|GAAIGLAWIPYFGPAAE|LAGA[LV]AIGIATAAQITA"),
+)
+
+
+def passes_local_biosecurity_screen(seq: str) -> bool:
+    upper = seq.strip().upper()
+    if any(pat.search(upper) for pat in TOXIN_SCREEN_PATTERNS):
+        return False
+    cys = upper.count("C")
+    if (12 <= len(upper) < 30 and cys >= 4) or (len(upper) >= 30 and cys / len(upper) > 0.15):
+        return False
+    return True
+
+
 def canonical_json_str(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Non-finite JSON number")
+        if value == 0:
+            return "0"
+        magnitude = abs(value)
+        if 1e-6 <= magnitude < 1e21:
+            txt = format(Decimal(repr(value)), "f")
+            return txt.rstrip("0").rstrip(".") if "." in txt else txt
+        mantissa, exponent = repr(value).lower().split("e")
+        mantissa = mantissa.removesuffix(".0")
+        power = int(exponent)
+        return f"{mantissa}e{'+' if power >= 0 else ''}{power}"
+    if isinstance(value, list):
+        return "[" + ",".join(canonical_json_str(item) for item in value) + "]"
+    if isinstance(value, dict):
+        keys = sorted(value, key=lambda key: str(key).encode("utf-16be"))
+        return "{" + ",".join(
+            json.dumps(key, ensure_ascii=False) + ":" + canonical_json_str(value[key])
+            for key in keys
+        ) + "}"
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
 
 
 def compute_commit_hash(payload: dict[str, Any], salt: str, contributor_id: str) -> str:
@@ -461,14 +506,24 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix="uncracked_boltzgen_") as tmpdir:
             designed = _run_in_work_dir(Path(tmpdir))
 
+    reference_controls: dict[str, str] = {}
+    if args.target == "egfr-ecd":
+        reference_controls.update(KNOWN_EGFR_CONTROLS)
+    for ctrl_key in ("positive_control_sequence", "negative_control_sequence"):
+        ctrl_val = controls.get(ctrl_key)
+        if isinstance(ctrl_val, str) and len(ctrl_val) >= 20:
+            reference_controls[ctrl_key] = ctrl_val.strip().upper()
+
     novel_candidates: list[dict[str, Any]] = []
     for cif_path, seq in designed:
         if any(aa in seq for aa in disallowed):
             continue
         if not (min_len <= len(seq) <= max_len):
             continue
+        if not passes_local_biosecurity_screen(seq):
+            continue
         nov = check_sequence_novelty(
-            seq, KNOWN_EGFR_CONTROLS, max_allowed_identity=args.max_identity
+            seq, reference_controls, max_allowed_identity=args.max_identity
         )
         if nov.is_novel:
             novel_candidates.append(

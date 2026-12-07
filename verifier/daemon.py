@@ -171,104 +171,130 @@ def process_batch(
         slug = str(job["target_slug"])
         print(f"[tier1-gpu] Verifying {sub_id} ({slug} / {job['target_track']})...", flush=True)
 
-        target, payload = _job_to_target_and_payload(job)
-        outcome = router.verify(target, payload)
+        try:
+            target, payload = _job_to_target_and_payload(job)
+            outcome = router.verify(target, payload)
 
-        structure_url: str | None = None
-        artifact_sha = outcome.artifact_sha256
-        if outcome.structure_cif_content is not None and outcome.structure_cif_content != "":
-            up = _post_bridge(
+            structure_url: str | None = None
+            artifact_sha = outcome.artifact_sha256
+            if outcome.structure_cif_content is not None and outcome.structure_cif_content != "":
+                up = _post_bridge(
+                    bridge_url,
+                    secret,
+                    {
+                        "action": "upload_structure",
+                        "submission_id": sub_id,
+                        "target_slug": slug,
+                        "format": "cif",
+                        "content": outcome.structure_cif_content,
+                    },
+                )
+                structure_url = str(up.get("structure_cif_url") or "") or None
+                artifact_sha = str(up.get("artifact_sha256") or artifact_sha or "") or None
+
+            verdict_str = "pass" if outcome.status == "verified" else "fail"
+            verifier_version = outcome.metrics.model_reference or "boltz2-mit-tier1-v1"
+            metrics_dict: dict[str, Any] = dict(outcome.metrics.to_dict())
+            failure_tags_list = list(outcome.failure_tags) if outcome.failure_tags else []
+            failure_summary = outcome.failure_summary
+
+            # Orthogonal Tier 1B OpenMM Amber14+GBn2 molecular-mechanics stability cross-check
+            if (
+                enable_openmm_tier1b
+                and outcome.status == "verified"
+                and outcome.structure_cif_content is not None
+                and outcome.structure_cif_content != ""
+                and is_openmm_available()
+            ):
+                print(f"[tier1b-openmm] Running Amber14+GBn2 relaxation on {sub_id}...", flush=True)
+                omm = run_openmm_complex_relaxation(outcome.structure_cif_content)
+                metrics_dict["openmm_energy_kcal_mol"] = omm.relaxed_energy_kcal_mol
+                metrics_dict["openmm_ca_rmsd"] = omm.ca_rmsd_angstrom
+                metrics_dict["openmm_clashes"] = omm.severe_clash_count
+                metrics_dict["openmm_passed"] = omm.passed
+                metrics_dict["tier1b_engine"] = f"openmm-amber14-gbn2 ({omm.platform_name})"
+                if omm.passed:
+                    metrics_dict["calibration_status"] = "tier1a_plus_tier1b_openmm"
+                else:
+                    verdict_str = "fail"
+                    failure_tags_list.append("openmm_instability")
+                    failure_summary = (
+                        f"Tier 1B OpenMM Amber14+GBn2 rejected structure "
+                        f"(E={omm.relaxed_energy_kcal_mol:.1f} kcal/mol, "
+                        f"RMSD={omm.ca_rmsd_angstrom:.2f} A, clashes={omm.severe_clash_count})"
+                    )
+
+            manifest: dict[str, Any] = {
+                "submission_id": sub_id,
+                "target_slug": slug,
+                "verdict": verdict_str,
+                "composite_score": outcome.composite_score,
+                "metrics": metrics_dict,
+                "artifact_sha256": artifact_sha,
+                "model_weights_sha256": outcome.model_weights_sha256,
+                "verifier_version": verifier_version,
+            }
+            sig_hex = (
+                sign_manifest(signing_private_key_hex, manifest)
+                if signing_private_key_hex is not None and signing_private_key_hex.strip() != ""
+                else None
+            )
+
+            verdict_res = _post_bridge(
                 bridge_url,
                 secret,
                 {
-                    "action": "upload_structure",
+                    "action": "submit_tier1_verdict",
                     "submission_id": sub_id,
-                    "target_slug": slug,
-                    "format": "cif",
-                    "content": outcome.structure_cif_content,
+                    "verdict": verdict_str,
+                    "metrics": metrics_dict,
+                    "composite_score": outcome.composite_score,
+                    "failure_tags": failure_tags_list or None,
+                    "failure_summary": failure_summary,
+                    "verifier_version": verifier_version,
+                    "worker_label": worker_label,
+                    "worker_contributor_id": worker_contributor_id,
+                    "structure_cif_url": structure_url,
+                    "artifact_sha256": artifact_sha,
+                    "model_weights_sha256": outcome.model_weights_sha256,
+                    "manifest_json": manifest,
+                    "manifest_signature_hex": sig_hex,
                 },
             )
-            structure_url = str(up.get("structure_cif_url") or "") or None
-            artifact_sha = str(up.get("artifact_sha256") or artifact_sha or "") or None
-
-        verdict_str = "pass" if outcome.status == "verified" else "fail"
-        verifier_version = outcome.metrics.model_reference or "boltz2-mit-tier1-v1"
-        metrics_dict: dict[str, Any] = dict(outcome.metrics.to_dict())
-        failure_tags_list = list(outcome.failure_tags) if outcome.failure_tags else []
-        failure_summary = outcome.failure_summary
-
-        # Orthogonal Tier 1B OpenMM Amber14+GBn2 molecular-mechanics stability cross-check
-        if (
-            enable_openmm_tier1b
-            and outcome.status == "verified"
-            and outcome.structure_cif_content is not None
-            and outcome.structure_cif_content != ""
-            and is_openmm_available()
-        ):
-            print(f"[tier1b-openmm] Running Amber14+GBn2 relaxation on {sub_id}...", flush=True)
-            omm = run_openmm_complex_relaxation(outcome.structure_cif_content)
-            metrics_dict["openmm_energy_kcal_mol"] = omm.relaxed_energy_kcal_mol
-            metrics_dict["openmm_ca_rmsd"] = omm.ca_rmsd_angstrom
-            metrics_dict["openmm_clashes"] = omm.severe_clash_count
-            metrics_dict["openmm_passed"] = omm.passed
-            metrics_dict["tier1b_engine"] = f"openmm-amber14-gbn2 ({omm.platform_name})"
-            if omm.passed:
-                metrics_dict["calibration_status"] = "tier1a_plus_tier1b_openmm"
-            else:
-                verdict_str = "fail"
-                failure_tags_list.append("openmm_instability")
-                failure_summary = (
-                    f"Tier 1B OpenMM Amber14+GBn2 rejected structure "
-                    f"(E={omm.relaxed_energy_kcal_mol:.1f} kcal/mol, "
-                    f"RMSD={omm.ca_rmsd_angstrom:.2f} A, clashes={omm.severe_clash_count})"
+            has_cif = "yes" if structure_url is not None else "no"
+            sig_ok = bool(verdict_res.get("signature_verified"))
+            print(
+                f"[tier1-gpu] Completed {sub_id} -> {outcome.status.upper()} "
+                f"(score={outcome.composite_score:.4f}, cif={has_cif}, ed25519_verified={sig_ok}) "
+                f"bridge_ok={bool((verdict_res.get('result') or {}).get('ok'))}",
+                flush=True,
+            )
+            processed += 1
+        except VerifierDependencyError:
+            raise
+        except Exception as job_err:
+            err_msg = f"{type(job_err).__name__}: {job_err}"[:480]
+            print(
+                f"[tier1-gpu] Job {sub_id} ({slug}) failed ({err_msg}); "
+                "reporting attempt to dead-letter breaker.",
+                file=sys.stderr,
+                flush=True,
+            )
+            try:
+                _post_bridge(
+                    bridge_url,
+                    secret,
+                    {
+                        "action": "report_worker_error",
+                        "submission_id": sub_id,
+                        "error_summary": err_msg,
+                    },
                 )
-
-        manifest: dict[str, Any] = {
-            "submission_id": sub_id,
-            "target_slug": slug,
-            "verdict": verdict_str,
-            "composite_score": outcome.composite_score,
-            "metrics": metrics_dict,
-            "artifact_sha256": artifact_sha,
-            "model_weights_sha256": outcome.model_weights_sha256,
-            "verifier_version": verifier_version,
-        }
-        sig_hex = (
-            sign_manifest(signing_private_key_hex, manifest)
-            if signing_private_key_hex is not None and signing_private_key_hex.strip() != ""
-            else None
-        )
-
-        verdict_res = _post_bridge(
-            bridge_url,
-            secret,
-            {
-                "action": "submit_tier1_verdict",
-                "submission_id": sub_id,
-                "verdict": verdict_str,
-                "metrics": metrics_dict,
-                "composite_score": outcome.composite_score,
-                "failure_tags": failure_tags_list or None,
-                "failure_summary": failure_summary,
-                "verifier_version": verifier_version,
-                "worker_label": worker_label,
-                "worker_contributor_id": worker_contributor_id,
-                "structure_cif_url": structure_url,
-                "artifact_sha256": artifact_sha,
-                "model_weights_sha256": outcome.model_weights_sha256,
-                "manifest_json": manifest,
-                "manifest_signature_hex": sig_hex,
-            },
-        )
-        has_cif = "yes" if structure_url is not None else "no"
-        sig_ok = bool(verdict_res.get("signature_verified"))
-        print(
-            f"[tier1-gpu] Completed {sub_id} -> {outcome.status.upper()} "
-            f"(score={outcome.composite_score:.4f}, cif={has_cif}, ed25519_verified={sig_ok}) "
-            f"bridge_ok={bool((verdict_res.get('result') or {}).get('ok'))}",
-            flush=True,
-        )
-        processed += 1
+            except Exception as report_err:
+                print(
+                    f"[tier1-gpu] Could not report worker error for {sub_id}: {report_err}",
+                    file=sys.stderr,
+                )
 
     return processed
 

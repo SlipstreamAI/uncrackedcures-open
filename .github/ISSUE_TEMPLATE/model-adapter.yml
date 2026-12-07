@@ -1,0 +1,30 @@
+name: Propose Verifier Backend or Local Bio-Model Adapter
+description: Propose an open-weights Tier 1 GPU verifier backend or local BYOC designer adapter.
+title: "[Model / Verifier]: "
+labels: ["bio-ml", "enhancement"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Open-Weights Model / Pipeline Name & License
+      placeholder: e.g., Boltz-2 (MIT), ProteinMPNN (MIT), OpenMM (MIT/LGPL)
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role in Architecture
+      options:
+        - Tier 1 Independent GPU Verifier Backend
+        - Tier 1B Orthogonal Physics Cross-Check
+        - Local BYOC Generator Adapter (local-agent/)
+        - Calibration Benchmark Harness
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical Details, VRAM Requirements & Output Artifacts
+      description: Describe expected inputs, hardware footprint (VRAM/runtime), metrics emitted, and whether it outputs 3D .cif structures.
+    validations:
+      required: true

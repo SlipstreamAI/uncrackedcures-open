@@ -105,6 +105,118 @@ TARGET_PATHWAY_SIGNATURES: dict[str, dict[str, tuple[str, ...]]] = {
         "default_mean_global": ("+ACTB", "+FTL", "-RPL13", "-RPS12"),
         "decoder_dataset": ("tahoe",),
     },
+    "pancreatic-kras-sensitization": {
+        "desired_up": ("BCL2L11", "CDKN1B", "TXNIP", "BNIP3L", "EPHB2", "FOXO3"),
+        "desired_down": (
+            "DUSP6",
+            "SPRY4",
+            "ETV4",
+            "ETV5",
+            "MYC",
+            "CCND1",
+            "FOSL1",
+            "AREG",
+            "EREG",
+        ),
+        "default_source_genes": (
+            "KRAS",
+            "MYC",
+            "DUSP6",
+            "CCND1",
+            "FOSL1",
+            "AREG",
+            "ACTB",
+            "GAPDH",
+            "EEF1A1",
+            "KRT19",
+        ),
+        "default_mean_global": ("+ACTB", "+KRT19", "-RPLP0", "-RPS18"),
+        "decoder_dataset": ("tahoe",),
+    },
+    "als-microglia-neuroprotection": {
+        "desired_up": ("P2RY12", "TMEM119", "CX3CR1", "TGFBR1", "MERTK", "GAS6", "TREM2"),
+        "desired_down": (
+            "IL1B",
+            "TNF",
+            "IL6",
+            "CXCL10",
+            "CCL2",
+            "NOS2",
+            "NLRP3",
+            "C1QA",
+            "SPP1",
+        ),
+        "default_source_genes": (
+            "AIF1",
+            "C1QA",
+            "IL1B",
+            "TNF",
+            "CXCL10",
+            "APOE",
+            "SPP1",
+            "TYROBP",
+            "ACTB",
+            "GAPDH",
+        ),
+        "default_mean_global": ("+ACTB", "+FTL", "-RPL13", "-RPS18"),
+        "decoder_dataset": ("l1000",),
+    },
+    "gbm-temozolomide-resensitization": {
+        "desired_up": ("GFAP", "CDKN1A", "BTG2", "FAS", "GADD45G"),
+        "desired_down": (
+            "MGMT",
+            "SOX2",
+            "OLIG2",
+            "PROM1",
+            "NES",
+            "POU3F2",
+            "RAD51",
+            "BRCA1",
+            "FANCD2",
+        ),
+        "default_source_genes": (
+            "MGMT",
+            "SOX2",
+            "OLIG2",
+            "NES",
+            "VIM",
+            "EGFR",
+            "PTPRZ1",
+            "ACTB",
+            "GAPDH",
+            "EEF1A1",
+        ),
+        "default_mean_global": ("+ACTB", "+VIM", "-RPLP0", "-RPS12"),
+        "decoder_dataset": ("l1000",),
+    },
+    "autoimmune-treg-stabilization": {
+        "desired_up": (
+            "FOXP3",
+            "IL2RA",
+            "CTLA4",
+            "IKZF2",
+            "TIGIT",
+            "IL10",
+            "TGFB1",
+            "ENTPD1",
+            "TNFRSF18",
+        ),
+        "desired_down": ("IL17A", "IL17F", "RORC", "IFNG", "IL6", "STAT3", "TBX21", "CSF2"),
+        "default_source_genes": (
+            "CD4",
+            "IL7R",
+            "RORC",
+            "STAT3",
+            "IL2RA",
+            "FOXP3",
+            "CTLA4",
+            "ACTB",
+            "GAPDH",
+            "B2M",
+        ),
+        "default_mean_global": ("+ACTB", "+B2M", "-RPL13", "-RPS18"),
+        "decoder_dataset": ("sciplex",),
+    },
 }
 
 DEFAULT_CYTOTOXICITY_GENES: tuple[str, ...] = (
@@ -221,9 +333,14 @@ def score_pathway_signature(
     `desired_down`) and cellular stress/apoptosis genes (`DEFAULT_CYTOTOXICITY_GENES`),
     optionally refined by Stage 2 ExpressionDecoder continuous LFC magnitudes when provided.
     """
-    sig = TARGET_PATHWAY_SIGNATURES.get(target.slug, {})
-    desired_up = set(sig.get("desired_up", ("B2M", "HLA-A", "CXCL10", "PPARG")))
-    desired_down = set(sig.get("desired_down", ("COL1A1", "ACTA2", "TGFB1", "FN1")))
+    sig = TARGET_PATHWAY_SIGNATURES.get(target.slug)
+    if sig is None:
+        raise ValueError(
+            f"Track B target {target.slug!r} has no configured TARGET_PATHWAY_SIGNATURES panel; "
+            "failing closed instead of scoring against an unrelated disease gene program."
+        )
+    desired_up = set(sig["desired_up"])
+    desired_down = set(sig["desired_down"])
     tox_genes = set(DEFAULT_CYTOTOXICITY_GENES)
 
     up_rank_map = {g: idx + 1 for idx, g in enumerate(prediction.upregulated)}

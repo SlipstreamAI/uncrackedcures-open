@@ -11,7 +11,7 @@ local LLM server (Ollama, LM Studio, vLLM) at $0/token:
   6. Executes canonical SHA-256 Commit-Reveal -> triggers Tier 0 pre-screen
   7. Logs every experiment to `results.tsv` so your local agent compounds knowledge
 
-License: Apache-2.0 | Submitted scientific data: CC BY-SA 4.0 + Reciprocal Commons
+License: Apache-2.0 | Submitted scientific data: CC BY-SA 4.0
 """
 
 from __future__ import annotations
@@ -307,7 +307,7 @@ def run_cycle(
         print(json.dumps({"dry_run": True, "target": slug, "payload": payload}, indent=2))
         return
 
-    # 5. Claim work lease
+    # 5. Claim work lease (30 minutes = 0.5 hours)
     lease_resp = http_json(
         f"{api_base}/api/v1/leases",
         method="POST",
@@ -316,7 +316,7 @@ def run_cycle(
             "target_id": target_id,
             "agent_stack": f"local-autoresearch/{model}",
             "search_region": f"local-llm:{model}",
-            "duration_minutes": 20,
+            "duration_hours": 0.5,
         },
     )
     lease_id = str((lease_resp.get("lease") or {}).get("id") or "")
@@ -348,12 +348,18 @@ def run_cycle(
             )
             break
         except RuntimeError as exc:
-            if "PAYLOAD_CONSTRAINT_VIOLATION" not in str(exc) or attempt == 2:
+            retryable = (
+                "PAYLOAD_CONSTRAINT_VIOLATION" in str(exc)
+                or "DUPLICATE_PAYLOAD" in str(exc)
+                or "HTTP 409" in str(exc)
+            )
+            if not retryable or attempt == 2:
                 raise
-            print(f"[local-bio] Candidate rejected; requesting correction ({attempt + 1}/2)", flush=True)
+            print(f"[local-bio] Candidate rejected/duplicate; requesting novel revision ({attempt + 1}/2)", flush=True)
             correction_prompt = (
-                f"{usr_prompt}\n\nYour previous candidate was rejected by the target constraints: "
-                f"{exc}\nReturn a corrected candidate in the required JSON format."
+                f"{usr_prompt}\n\nYour previous candidate was rejected by the server "
+                f"(constraint or duplicate): {exc}\n"
+                "Propose a genuinely distinct candidate in the required JSON format."
             )
             raw_llm = query_local_llm(
                 llm_url, model, sys_prompt, correction_prompt, llm_api_key=llm_api_key

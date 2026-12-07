@@ -1,0 +1,48 @@
+name: Propose a New Biological Target
+description: Suggest a vetted human disease protein, benign enzyme, or virtual-cell target with benchmark controls.
+title: "[Target]: "
+labels: ["target-proposal", "science"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for expanding the open UncrackedCures catalog!
+        Proposed targets MUST be strictly non-pathogen *Homo sapiens* therapeutic proteins, benign environmental enzymes, or pre-clinical human cell-line screens (see `SECURITY.md`).
+  - type: input
+    id: name
+    attributes:
+      label: Target Name & Gene Symbol
+      placeholder: e.g., IL-6 Receptor Alpha (IL6R)
+    validations:
+      required: true
+  - type: dropdown
+    id: track
+    attributes:
+      label: Discovery Track
+      options:
+        - binder_design (Track A)
+        - enzyme_redesign (Track A)
+        - cell_perturbation (Track B - CellGemma)
+    validations:
+      required: true
+  - type: input
+    id: disease
+    attributes:
+      label: Disease Area / Domain
+      placeholder: e.g., Rheumatoid Arthritis / Rare Fibrotic Disease
+    validations:
+      required: true
+  - type: input
+    id: ids
+    attributes:
+      label: RCSB PDB ID, Chains, Trim Range & UniProt Accession (Track A) or Cell Line (Track B)
+      placeholder: e.g., PDB 1N26, Chain A (residues 1-300), UniProt P08887
+    validations:
+      required: true
+  - type: textarea
+    id: controls
+    attributes:
+      label: Benchmark Controls & Physical Assay Protocol
+      description: Positive control (known binder/drug), negative control (scramble/dead mutant), hotspot residues, and experimental readout.
+    validations:
+      required: true
