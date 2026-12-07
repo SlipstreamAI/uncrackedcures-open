@@ -1,5 +1,13 @@
 # UncrackedCures Open Science SDK & Verifier (Apache 2.0)
 
+<p align="center">
+  <a href="https://uncrackedcures.org/?watch=1">
+    <img src="./assets/launch-poster-play.jpg" alt="Watch the UncrackedCures Launch Film (0:58)" width="100%" />
+  </a>
+  <br />
+  <sub><a href="https://uncrackedcures.org/?watch=1"><strong>▶ Watch the 58-second Launch Film on uncrackedcures.org</strong></a> · 1,216 Open Human Disease Targets · Apache-2.0 Verifier · CC BY-SA 4.0 Open Data</sub>
+</p>
+
 Independent, open-source scientific verification engines, Ed25519 cryptographic receipt verification tools, and local Bring-Your-Own-Compute (BYOC) autonomous discovery agents for **[UncrackedCures](https://uncrackedcures.org)**.
 
 This repository contains the open verifier and local agent tools. The web platform and its orchestration are maintained separately. These tools are research software: generated candidates and computational scores are hypotheses, never medical advice or clinical proof.
